@@ -150,6 +150,14 @@ void main() {
     await tester.tap(find.text('Файл'));
     await pumpMs(tester);
     expect(tester.takeException(), isNull);
+
+    // Кнопка «Сохранить файл» в карточке открывает окно сохранения,
+    // а не сохраняет файл молча.
+    await tester.tap(find.text('Сохранить файл').first);
+    await pumpMs(tester, 300);
+    expect(tester.takeException(), isNull);
+    expect(find.text('ФАЙЛ БУДЕТ СОХРАНЁН'), findsOneWidget);
+    expect(find.textContaining('Файл сохранён'), findsNothing);
   });
 }
 

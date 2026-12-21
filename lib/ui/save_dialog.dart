@@ -46,16 +46,17 @@ Future<SaveDialogResult?> showSaveDialog(
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(ctx).height * 0.9,
-          ),
-          child: _SaveDialogBody(
-            song: song,
-            initialDir: initialDir,
-            colors: colors,
-            compact: true,
-          ),
+        // Шторка занимает ровно столько, сколько нужно контенту.
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _SaveDialogBody(
+              song: song,
+              initialDir: initialDir,
+              colors: colors,
+              compact: true,
+            ),
+          ],
         ),
       ),
     );
@@ -210,9 +211,9 @@ class _SaveDialogBodyState extends State<_SaveDialogBody> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Сохранить песню',
+                      'Сохранение файла',
                       style: StrofyType.sans(
-                        size: 18,
+                        size: 19,
                         weight: 600,
                         height: 1.2,
                         color: colors.ink,
@@ -318,9 +319,9 @@ class _SaveDialogBodyState extends State<_SaveDialogBody> {
                             ? 'Введите имя файла, чтобы сохранить песню'
                             : _hasIllegalChars
                             ? 'Недопустимые символы заменены на «-»'
-                            : 'Обычный текст для Holyrics, кодировка UTF-8',
+                            : 'Обычный текст .txt для Holyrics · UTF-8',
                         style: StrofyType.sans(
-                          size: 11.5,
+                          size: 12,
                           height: 1.3,
                           color: colors.inkFaint,
                         ),
@@ -365,7 +366,8 @@ class _SaveDialogBodyState extends State<_SaveDialogBody> {
                       if (isDesktopWindow) ...[
                         const SizedBox(width: 8),
                         MinimalButton(
-                          label: _picking ? 'Выбор…' : 'Изменить…',
+                          label: _picking ? 'Выбор…' : 'Выбрать папку',
+                          icon: Icons.folder_open_outlined,
                           colors: colors,
                           primary: false,
                           dense: true,
@@ -376,7 +378,9 @@ class _SaveDialogBodyState extends State<_SaveDialogBody> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 18),
+                _label('ФАЙЛ БУДЕТ СОХРАНЁН', colors),
+                const SizedBox(height: 7),
                 Container(
                   padding: const EdgeInsets.all(11),
                   decoration: BoxDecoration(
@@ -514,11 +518,11 @@ class _SaveDialogBodyState extends State<_SaveDialogBody> {
   Widget _label(String text, StrofyColors colors) {
     return Text(
       text,
-      style: StrofyType.mono(
-        size: 9.5,
-        weight: 500,
-        letterSpacing: 1.2,
-        color: colors.inkFaint,
+      style: StrofyType.sans(
+        size: 11.5,
+        weight: 600,
+        letterSpacing: 0.5,
+        color: colors.inkSoft,
       ),
     );
   }

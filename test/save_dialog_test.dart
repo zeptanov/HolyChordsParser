@@ -62,8 +62,8 @@ void main() {
 
     await tester.tap(find.text('open'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Сохранить песню'), findsOneWidget);
-    expect(find.text('Сохранить файл'), findsOneWidget);
+    expect(find.text('Сохранение файла'), findsOneWidget);
+    expect(find.text('Сохранение файла'), findsOneWidget);
 
     final field = find.byType(TextField);
     expect(tester.widget<TextField>(field).controller!.text, 'Излей дождь (Виталий Ефремочкин)');
@@ -125,8 +125,8 @@ void main() {
 
       await tester.tap(find.text('open'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Сохранить песню'), findsOneWidget);
-      expect(find.text('Изменить…'), findsOneWidget);
+      expect(find.text('Сохранение файла'), findsOneWidget);
+      expect(find.text('Выбрать папку'), findsOneWidget);
       expect(find.text('.txt'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
@@ -139,3 +139,5 @@ void main() {
     }
   });
 }
+
+

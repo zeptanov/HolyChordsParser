@@ -63,16 +63,6 @@ class _HomePageState extends State<HomePage> {
     await c.fetchInput();
   }
 
-  Future<void> _pickSaveDir() async {
-    await c.changeSaveDir();
-    await _loadSaveDir();
-  }
-
-  Future<void> _resetSaveDir() async {
-    await c.resetSaveDir();
-    await _loadSaveDir();
-  }
-
   Future<void> _showSaveDialog() async {
     final s = c.song;
     final r = c.result;
@@ -84,7 +74,13 @@ class _HomePageState extends State<HomePage> {
       colors: c.colors,
     );
     if (result == null) return;
-    await c.saveAs(result.fileName, result.directory);
+    final saved = await c.saveAs(result.fileName, result.directory);
+    // Выбранную в диалоге папку запоминаем для следующих сохранений.
+    if (saved != null && result.directory != _saveDir) {
+      c.settings.saveDirPath = result.directory;
+      await c.settings.save();
+      await _loadSaveDir();
+    }
   }
 
   @override
@@ -136,8 +132,6 @@ class _HomePageState extends State<HomePage> {
                         inputFocus: _inputFocus,
                         onSubmit: _submit,
                         saveDir: _saveDir,
-                        onPickDir: _pickSaveDir,
-                        onResetDir: _resetSaveDir,
                         onSaveAs: _showSaveDialog,
                       ),
               ),
@@ -223,8 +217,6 @@ class _WorkArea extends StatelessWidget {
     required this.inputFocus,
     required this.onSubmit,
     required this.saveDir,
-    required this.onPickDir,
-    required this.onResetDir,
     required this.onSaveAs,
   });
 
@@ -232,8 +224,6 @@ class _WorkArea extends StatelessWidget {
   final FocusNode inputFocus;
   final VoidCallback onSubmit;
   final String saveDir;
-  final VoidCallback onPickDir;
-  final VoidCallback onResetDir;
   final VoidCallback onSaveAs;
 
   @override
@@ -262,8 +252,6 @@ class _WorkArea extends StatelessWidget {
           c: c,
           colors: colors,
           saveDir: saveDir,
-          onPickDir: onPickDir,
-          onResetDir: onResetDir,
           onSaveAs: onSaveAs,
         );
 
@@ -991,16 +979,12 @@ class _PreviewBlock extends StatelessWidget {
     required this.c,
     required this.colors,
     required this.saveDir,
-    required this.onPickDir,
-    required this.onResetDir,
     required this.onSaveAs,
   });
 
   final AppController c;
   final StrofyColors colors;
   final String saveDir;
-  final VoidCallback onPickDir;
-  final VoidCallback onResetDir;
   final VoidCallback onSaveAs;
 
   @override
@@ -1125,21 +1109,15 @@ class _PreviewBlock extends StatelessWidget {
         size: 15,
         onPressed: c.loading ? null : c.refresh,
       ),
-      MinimalIconButton(
-        icon: Icons.edit_outlined,
-        tooltip: 'Имя файла и папка',
-        colors: colors,
-        size: 15,
-        onPressed: onSaveAs,
-      ),
     ];
 
     final saveButton = MinimalButton(
-      label: 'Сохранить',
+      label: 'Сохранить файл',
+      icon: Icons.save_alt_rounded,
       colors: colors,
       dense: true,
       busy: c.busy,
-      onPressed: c.saveFile,
+      onPressed: onSaveAs,
     );
 
     return Container(
@@ -1266,19 +1244,6 @@ class _PreviewBlock extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 2),
-                      MinimalLink(
-                        label: 'Изменить',
-                        colors: colors,
-                        onPressed: onPickDir,
-                      ),
-                      if (c.settings.saveDirPath.isNotEmpty)
-                        MinimalLink(
-                          label: 'Сбросить',
-                          colors: colors,
-                          muted: true,
-                          onPressed: onResetDir,
-                        ),
                     ],
                   ),
                 ],
@@ -1314,19 +1279,6 @@ class _PreviewBlock extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 2),
-                  MinimalLink(
-                    label: 'Изменить',
-                    colors: colors,
-                    onPressed: onPickDir,
-                  ),
-                  if (c.settings.saveDirPath.isNotEmpty)
-                    MinimalLink(
-                      label: 'Сбросить',
-                      colors: colors,
-                      muted: true,
-                      onPressed: onResetDir,
-                    ),
                 ],
               ),
             ),
