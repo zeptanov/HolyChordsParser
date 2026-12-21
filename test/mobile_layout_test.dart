@@ -127,6 +127,20 @@ void main() {
     expect(find.text('Океаны'), findsOneWidget);
     expect(find.text('Показать'), findsOneWidget);
 
+    // Клавиатура не должна сбрасывать фокус поля ввода после загрузки песни.
+    final field = find.byType(TextField);
+    await tester.tap(field);
+    await pumpMs(tester);
+    final focused = FocusManager.instance.primaryFocus;
+    expect(focused, isNotNull);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await pumpMs(tester);
+    expect(tester.takeException(), isNull);
+    expect(FocusManager.instance.primaryFocus, same(focused));
+    expect(find.byType(TextField), findsOneWidget);
+    tester.view.resetViewInsets();
+    await pumpMs(tester);
+
     await tester.tap(find.text('Показать'));
     await pumpMs(tester);
     expect(tester.takeException(), isNull);

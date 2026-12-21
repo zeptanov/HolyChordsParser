@@ -46,10 +46,29 @@
 flutter pub get
 flutter run -d windows
 flutter build windows --release
+flutter build apk --release
 flutter test
 ```
 
-Готовый Windows-релиз лежит в `build/windows/x64/runner/Release/`.
+Готовый Windows-релиз лежит в `build/windows/x64/runner/Release/`, APK — в
+`build/app/outputs/flutter-apk/app-release.apk`.
+
+## Версионирование
+
+Проект использует SemVer: `version: MAJOR.MINOR.PATCH+BUILD` в `pubspec.yaml`.
+`PATCH` — исправления, `MINOR` — новые возможности, `MAJOR` — несовместимые изменения;
+`BUILD` увеличивается при каждом выпуске и становится `versionCode` на Android.
+
+Перед релизом поднимите версию одной командой (обновляет `pubspec.yaml` и `installer.iss`,
+увеличивает номер сборки):
+
+```powershell
+pwsh tool/bump_version.ps1 -Version 1.2.0
+```
+
+Имя установщика берётся из `installer.iss` (`Strofy-Setup-X.Y.Z.exe`), APK-файл имеет версию
+внутри `versionName`. Иконка для всех платформ генерируется из `tool/generate_icon.py`
+(нужен Python с Pillow).
 
 ## Тесты
 
@@ -83,5 +102,9 @@ lib/
 assets/
   fonts/     Golos Text, JetBrains Mono (OFL), Literata (OFL, остаётся в проекте)
   seed/      проверенные тексты 20 песен
-  branding/  иконка
+  branding/  иконка приложения
+  legacy/    исходные ассеты старой Python-версии HolyChordsParser
+tool/
+  generate_icon.py  генератор иконки для Windows/Android/iOS/macOS
+  bump_version.ps1  подъём версии по SemVer
 ```

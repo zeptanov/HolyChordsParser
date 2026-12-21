@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/song.dart';
@@ -378,100 +380,106 @@ class _WorkArea extends StatelessWidget {
     final colors = c.colors;
     return LayoutBuilder(
       builder: (context, outer) {
-        final wide = outer.maxWidth >= 900;
         final compact = !isDesktopWindow || outer.maxWidth < 640;
+        final wide = outer.maxWidth >= 900;
         final hasSong = c.song != null && c.result != null;
-        final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 80;
-        // На телефоне (и в коротком окне) при открытой клавиатуре или
-        // альбомной ориентации контент прокручивается, а не сжимается.
-        final scrollable = compact && (keyboardOpen || outer.maxHeight < 520);
 
-        List<Widget> children({required bool flexible}) {
-          final preview = _PreviewBlock(
-            c: c,
-            colors: colors,
-            saveDir: saveDir,
-            onPickDir: onPickDir,
-            onResetDir: onResetDir,
-            onSaveAs: onSaveAs,
-          );
-          return [
-            if (!wide)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 2),
-                  child: MinimalLink(
-                    label: 'История',
-                    icon: Icons.history_rounded,
-                    colors: colors,
-                    onPressed: () => _showHistorySheet(context, c),
-                  ),
-                ),
-              ),
-            _CompactSearch(c: c, inputFocus: inputFocus, onSubmit: onSubmit),
-            if (c.errorMessage != null &&
-                c.errorCode != 'input' &&
-                !hasSong) ...[
-              const SizedBox(height: 10),
-              _ErrorLine(
-                message: c.errorMessage!,
-                colors: colors,
-                onRetry: onSubmit,
-              ),
-            ],
-            // Когда открыта клавиатура на телефоне, настройки прячем,
-            // чтобы поле ввода и найденная песня оставались видны.
-            if (!compact || !keyboardOpen) ...[
-              const SizedBox(height: 10),
-              _SettingsPanel(c: c),
-            ],
-            if (hasSong) ...[
-              const SizedBox(height: 10),
-              if (flexible)
-                Expanded(child: preview)
-              else
-                SizedBox(height: 360, child: preview),
-            ] else if (c.loading)
-              if (flexible)
-                Expanded(child: Center(child: _LoadingLine(colors: colors)))
-              else
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 40),
-                  child: Center(child: _LoadingLine(colors: colors)),
-                )
-            else if (flexible)
-              const Spacer(),
-          ];
-        }
-
-        final padded = Padding(
-          padding: EdgeInsets.fromLTRB(
-            compact ? 14 : 28,
-            2,
-            compact ? 14 : (wide ? 24 : 18),
-            compact ? 10 : 16,
+        Widget historyLink() => Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: MinimalLink(
+              label: 'История',
+              icon: Icons.history_rounded,
+              colors: colors,
+              onPressed: () => _showHistorySheet(context, c),
+            ),
           ),
-          child: scrollable
-              ? SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: children(flexible: false),
-                  ),
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: children(flexible: true),
-                ),
         );
 
-        if (!wide) return padded;
+        final preview = _PreviewBlock(
+          c: c,
+          colors: colors,
+          saveDir: saveDir,
+          onPickDir: onPickDir,
+          onResetDir: onResetDir,
+          onSaveAs: onSaveAs,
+        );
+
+        final errorBlock = c.errorMessage != null &&
+                c.errorCode != 'input' &&
+                !hasSong
+            ? Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: _ErrorLine(
+                  message: c.errorMessage!,
+                  colors: colors,
+                  onRetry: onSubmit,
+                ),
+              )
+            : null;
+
+        // На телефоне вся рабочая область всегда в одном ScrollView:
+        // при появлении клавиатуры структура дерева не меняется, поэтому
+        // поле ввода не теряет фокус и клавиатура не закрывается.
+        if (compact) {
+          final previewHeight = math.max(340.0, outer.maxHeight - 224.0);
+          return SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                historyLink(),
+                _CompactSearch(
+                  c: c,
+                  inputFocus: inputFocus,
+                  onSubmit: onSubmit,
+                ),
+                if (errorBlock != null) errorBlock,
+                const SizedBox(height: 10),
+                _SettingsPanel(c: c),
+                if (hasSong) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(height: previewHeight, child: preview),
+                ] else if (c.loading)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 40),
+                    child: Center(child: _LoadingLine(colors: colors)),
+                  )
+                else
+                  const SizedBox(height: 24),
+              ],
+            ),
+          );
+        }
+
+        final content = Padding(
+          padding: EdgeInsets.fromLTRB(28, 2, wide ? 24 : 18, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!wide) historyLink(),
+              _CompactSearch(c: c, inputFocus: inputFocus, onSubmit: onSubmit),
+              if (errorBlock != null) errorBlock,
+              const SizedBox(height: 10),
+              _SettingsPanel(c: c),
+              if (hasSong) ...[
+                const SizedBox(height: 10),
+                Expanded(child: preview),
+              ] else if (c.loading)
+                Expanded(child: Center(child: _LoadingLine(colors: colors)))
+              else
+                const Spacer(),
+            ],
+          ),
+        );
+
+        if (!wide) return content;
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: padded),
+            Expanded(child: content),
             _HistoryPanel(c: c),
           ],
         );

@@ -1,5 +1,5 @@
-#define MyAppName "Строфы"
-#define MyAppVersion "1.0.0"
+﻿#define MyAppName "Строфы"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "Strofy"
 #define MyAppExeName "Strofy.exe"
 
