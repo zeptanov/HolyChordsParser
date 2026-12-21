@@ -2,11 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../core/song.dart';
 import '../services/history_store.dart';
-import '../services/settings.dart';
 import 'controller.dart';
 import 'preview_sheet.dart';
+import 'save_dialog.dart';
 import 'theme.dart';
 import 'title_bar.dart';
 import 'widgets.dart';
@@ -78,152 +77,14 @@ class _HomePageState extends State<HomePage> {
     final s = c.song;
     final r = c.result;
     if (s == null || r == null) return;
-    final nameCtrl = TextEditingController(
-      text: FileNaming.fileName(s.title, s.artist),
+    final result = await showSaveDialog(
+      context,
+      song: s,
+      initialDir: _saveDir,
+      colors: c.colors,
     );
-    var dir = _saveDir;
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) {
-          final colors = c.colors;
-          return Dialog(
-            backgroundColor: colors.canvas,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(StrofyShapes.radius),
-              side: BorderSide(color: colors.line),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Сохранить как',
-                      style: StrofyType.sans(
-                        size: 18,
-                        weight: 600,
-                        color: colors.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      'ИМЯ ФАЙЛА',
-                      style: StrofyType.mono(
-                        size: 10,
-                        letterSpacing: 1.1,
-                        color: colors.inkFaint,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    MinimalField(
-                      controller: nameCtrl,
-                      hint: 'название (автор).txt',
-                      colors: colors,
-                      onSubmitted: (_) {},
-                      textStyle: StrofyType.sans(size: 13.5, color: colors.ink),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'ПАПКА',
-                      style: StrofyType.mono(
-                        size: 10,
-                        letterSpacing: 1.1,
-                        color: colors.inkFaint,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(
-                                StrofyShapes.radiusSmall,
-                              ),
-                              border: Border.all(color: colors.line),
-                            ),
-                            child: Text(
-                              dir,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: StrofyType.mono(
-                                size: 11.5,
-                                color: colors.inkSoft,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        MinimalButton(
-                          label: 'Обзор…',
-                          colors: colors,
-                          primary: false,
-                          dense: true,
-                          onPressed: () async {
-                            final picked = await AppSettings.pickDirectory(
-                              initial: dir,
-                            );
-                            if (picked != null) setLocal(() => dir = picked);
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        MinimalLink(
-                          label: 'Отмена',
-                          colors: colors,
-                          onPressed: () => Navigator.of(ctx).pop(),
-                        ),
-                        const SizedBox(width: 6),
-                        MinimalButton(
-                          label: 'Сохранить',
-                          colors: colors,
-                          dense: true,
-                          onPressed: () {
-                            var name = nameCtrl.text.trim();
-                            if (name.isEmpty) {
-                              name = FileNaming.fileName(s.title, s.artist);
-                            }
-                            if (!name.toLowerCase().endsWith('.txt')) {
-                              name = '$name.txt';
-                            }
-                            name = name.replaceAll(
-                              RegExp(r'[<>:"/\\|?*\x00-\x1F]'),
-                              '-',
-                            );
-                            Navigator.of(ctx).pop('$dir|$name');
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-    if (result == null) {
-      nameCtrl.dispose();
-      return;
-    }
-    final idx = result.indexOf('|');
-    final chosenDir = result.substring(0, idx);
-    final name = result.substring(idx + 1);
-    nameCtrl.dispose();
-    await c.saveAs(name, chosenDir);
+    if (result == null) return;
+    await c.saveAs(result.fileName, result.directory);
   }
 
   @override
