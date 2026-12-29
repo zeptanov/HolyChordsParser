@@ -108,6 +108,10 @@ class _HomePageState extends State<HomePage> {
               AppTitleBar(
                 colors: colors,
                 actions: [
+                  if (c.updateAvailable) ...[
+                    _UpdateButton(c: c),
+                    const SizedBox(width: 8),
+                  ],
                   if (hasSong) ...[
                     MinimalLink(
                       label: 'Новая',
@@ -147,6 +151,38 @@ class _HomePageState extends State<HomePage> {
                   child: Center(child: _ToastView(c: c)),
                 ),
               ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Кнопка обновления приложения (появляется, когда GitHub нашёл новый релиз).
+// ---------------------------------------------------------------------------
+
+class _UpdateButton extends StatelessWidget {
+  const _UpdateButton({required this.c});
+  final AppController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = c.colors;
+    final info = c.updateInfo!;
+    final downloading = c.updateDownloading;
+    final label = downloading
+        ? 'Загрузка ${c.updatePercent}%'
+        : 'Обновить до ${info.version}';
+    return Tooltip(
+      message: downloading
+          ? 'Скачиваем установщик с GitHub'
+          : 'Скачать и установить версию ${info.version} с GitHub',
+      child: MinimalLink(
+        label: label,
+        icon: downloading
+            ? Icons.downloading_rounded
+            : Icons.system_update_alt_rounded,
+        colors: colors,
+        onPressed: downloading ? null : c.installUpdate,
       ),
     );
   }

@@ -146,19 +146,9 @@ class _TrafficLights extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Светофор в правом углу (зеркально macOS): у самого края —
-        // красная «Закрыть», левее — жёлтая «Свернуть», затем зелёная
-        // «Развернуть». Это единственные цветные элементы интерфейса.
-        _TrafficButton(
-          colors: colors,
-          tone: const Color(0xFF28C840),
-          edgeTone: const Color(0xFF1AAB29),
-          glyphTone: const Color(0xCC0B4A12),
-          icon: Icons.open_in_full_rounded,
-          tooltip: 'Развернуть',
-          onTap: _toggleMaximize,
-        ),
-        const SizedBox(width: 2),
+        // Светофор в правом углу в порядке Windows: левее — жёлтая
+        // «Свернуть», затем зелёная «Развернуть», у самого края — красная
+        // «Закрыть». Это единственные цветные элементы интерфейса.
         _TrafficButton(
           colors: colors,
           tone: const Color(0xFFFEBC2E),
@@ -171,6 +161,16 @@ class _TrafficLights extends StatelessWidget {
               await windowManager.minimize();
             } catch (_) {}
           },
+        ),
+        const SizedBox(width: 2),
+        _TrafficButton(
+          colors: colors,
+          tone: const Color(0xFF28C840),
+          edgeTone: const Color(0xFF1AAB29),
+          glyphTone: const Color(0xCC0B4A12),
+          icon: Icons.open_in_full_rounded,
+          tooltip: 'Развернуть',
+          onTap: _toggleMaximize,
         ),
         const SizedBox(width: 2),
         _TrafficButton(

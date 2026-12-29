@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -19,6 +20,8 @@ Future<void> main() async {
   await SongCache().seedBundled();
   final controller = AppController(settings: settings);
   await controller.init();
+  // Проверяем обновления на GitHub в фоне; ошибки не мешают работе.
+  unawaited(controller.checkForUpdates());
 
   // Тема после перезапуска: применим сохранённый выбор сразу.
   // (Переключатель в панели окна меняет и flutter-тему, и фон окна.)

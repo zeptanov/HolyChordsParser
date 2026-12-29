@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/decoder.dart';
@@ -11,6 +12,7 @@ import '../services/history_store.dart';
 import '../services/holy_client.dart';
 import '../services/settings.dart';
 import '../services/song_cache.dart';
+import '../services/updater.dart';
 import 'theme.dart';
 
 /// Настройки приложения, которые видит пользователь.
@@ -22,13 +24,15 @@ class Toast {
 }
 
 class AppController extends ChangeNotifier {
-  AppController({required this.settings, HolyClient? client, SongCache? cache})
+  AppController({required this.settings, HolyClient? client, SongCache? cache, UpdateService? updater})
     : client = client ?? HolyClient(),
-      cache = cache ?? SongCache();
+      cache = cache ?? SongCache(),
+      updater = updater ?? UpdateService();
 
   final AppSettings settings;
   final HolyClient client;
   final SongCache cache;
+  final UpdateService updater;
 
   final inputController = TextEditingController();
 
@@ -59,6 +63,13 @@ class AppController extends ChangeNotifier {
 
   int _requestSeq = 0;
 
+  /// Обновления приложения: последняя найденная версия и прогресс скачивания.
+  AppUpdate? updateInfo;
+  bool updateDownloading = false;
+  int updatePercent = 0;
+
+  bool get updateAvailable => updateInfo != null && !updateDownloading;
+
   /// Открытие песни из боковой истории не переставляет список:
   /// элемент остаётся на своём месте, чтобы панель не «прыгала».
   bool _keepHistoryOrder = false;
@@ -72,6 +83,58 @@ class AppController extends ChangeNotifier {
 
   String get fileTitle =>
       song == null ? '—' : FileNaming.fileName(song!.title, song!.artist);
+
+  /// Тихо проверяет обновления на GitHub (только на Windows). Ошибки сети
+  /// не мешают работе приложения — просто не показываем кнопку.
+  Future<void> checkForUpdates() async {
+    if (!Platform.isWindows) return;
+    try {
+      final found = await updater.check();
+      if (found == null) return;
+      updateInfo = found;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// Скачивает установщик с GitHub, запускает его и закрывает приложение:
+  /// установщик заменит файлы и сам перезапустит «Строфы» (тихий режим).
+  Future<void> installUpdate() async {
+    final u = updateInfo;
+    if (u == null || updateDownloading) return;
+    updateDownloading = true;
+    updatePercent = 0;
+    toast = null;
+    notifyListeners();
+    var lastPercent = -1;
+    try {
+      final temp = await getTemporaryDirectory();
+      final installer = await updater.download(
+        u,
+        directory: temp.path,
+        onProgress: (received, total) {
+          if (total <= 0) return;
+          final pct = ((received * 100) / total).floor().clamp(0, 100);
+          if (pct == lastPercent || (pct < 100 && pct - lastPercent < 2)) return;
+          lastPercent = pct;
+          updatePercent = pct;
+          notifyListeners();
+        },
+      );
+      updatePercent = 100;
+      notifyListeners();
+      await updater.installAndRestart(installer);
+      // Даём установщику стартовать, затем выходим: иначе он не сможет
+      // заменить запущенный exe. Установщик запустит «Строфы» заново.
+      await Future.delayed(const Duration(milliseconds: 400));
+      exit(0);
+    } catch (e) {
+      updateDownloading = false;
+      updatePercent = 0;
+      final message = e is UpdateException ? e.message : '$e';
+      toast = Toast('Не удалось обновить: $message', isError: true);
+      notifyListeners();
+    }
+  }
 
   Future<void> init() async {
     recent = await cache.recent();
@@ -452,6 +515,7 @@ class AppController extends ChangeNotifier {
   void dispose() {
     inputController.dispose();
     client.close();
+    updater.close();
     super.dispose();
   }
 }
