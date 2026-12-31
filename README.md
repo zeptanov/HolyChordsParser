@@ -21,6 +21,9 @@
   на GitHub; если вышла новая версия с `Strofy-Setup-*.exe`, в панели окна появляется
   кнопка «Обновить до X.Y.Z». Она скачивает установщик с GitHub, запускает его в тихом
   режиме и перезапускает приложение уже новой версией.
+- **MCP-сервер:** кнопка `MCP` в панели окна (точка показывает, запущен ли сервер)
+  открывает настройки: включение, порт, готовые команды подключения для Claude Code,
+  Codex и JSON-конфигурации, список инструментов и счётчик запросов.
 - **Шрифты:** Golos Text и JetBrains Mono (OFL), без декоративных элементов и растровых ассетов.
 
 ## Возможности
@@ -43,6 +46,32 @@
   ссылкой «Изменить» или в диалоге с иконкой карандаша.
 - Адаптивная раскладка; проект создан для Windows, macOS, Linux, Android, iOS
   (веб не поддерживается: сохранение файлов и кэш завязаны на файловую систему).
+
+## MCP-сервер для ИИ-клиентов
+
+В приложении встроен локальный [MCP](https://modelcontextprotocol.io)-сервер: ИИ-клиент
+(Claude Code, Claude Desktop, Codex, Cursor и другие) может сам загружать песни
+с holychords.pro и получать готовый текст для Holyrics.
+
+- Включается кнопкой `MCP` в панели окна. Настройки (вкл/выкл и порт, по умолчанию
+  `3846`) сохраняются между запусками; если сервер включён, он поднимается при старте
+  приложения. Сервер слушает только `127.0.0.1` и недоступен из сети; запросы с чужим
+  `Host`/`Origin` отклоняются.
+- Транспорт — Streamable HTTP: `POST http://127.0.0.1:3846/mcp` (MCP 2025-06-18,
+  также понимает 2025-03-26 и 2024-11-05). Для старых клиентов есть SSE:
+  `GET http://127.0.0.1:3846/sse` + `POST /messages`. Проверка состояния:
+  `GET http://127.0.0.1:3846/health`.
+- Команда подключения для Claude Code:
+  `claude mcp add --transport http strofy http://127.0.0.1:3846/mcp`
+- Команда подключения для Codex:
+  `codex mcp add strofy --url http://127.0.0.1:3846/mcp`
+- Инструменты:
+  - `strofy_parse_song` — песня по ID или ссылке в формате Holyrics: теги `##(Блок)`,
+    без аккордов и дублей; флаги разбора можно переопределить, `fresh` — в обход кэша;
+  - `strofy_save_song` — разобрать и сохранить `.txt` в папку сохранения (или указанную
+    папку и имя файла);
+  - `strofy_recent_songs` — недавние песни из истории приложения и кэша;
+  - `strofy_current_song` — песня, открытая в окне «Строфы» прямо сейчас.
 
 ## Запуск и сборка
 
@@ -81,6 +110,9 @@ pwsh tool/bump_version.ps1 -Version 1.2.0
 - `test/compare_output_test.dart` — сверка с 19 примерами из `parser-output` на архивных копиях.
 - `test/live_test.dart` — живой прогон по 21 песне (только с сетью):
   `flutter test test/live_test.dart --dart-define=LIVE=1`.
+- `test/mcp_test.dart` — MCP-протокол, инструменты, кэш, сохранение файлов,
+  Streamable HTTP, SSE, защита Host/Origin, ошибка занятого порта, автозапуск.
+- `test/mcp_ui_test.dart` — экран настроек MCP: команды подключения и валидация порта.
 
 ## Важно про защиту holychords.pro
 
@@ -101,8 +133,9 @@ JSON презентации, который сервер отдаёт без п�
 ```
 lib/
   core/      patterns.dart, song.dart, decoder.dart, formatter.dart — парсер и формат Holyrics
-  services/  holy_client.dart, song_cache.dart, settings.dart, history_store.dart
-  ui/        theme.dart, widgets.dart, preview_sheet.dart, home_page.dart, controller.dart
+  mcp/       mcp_protocol.dart, mcp_backend.dart, mcp_server.dart — локальный MCP-сервер
+  services/  holy_client.dart, song_cache.dart, song_repository.dart, settings.dart, history_store.dart
+  ui/        theme.dart, widgets.dart, preview_sheet.dart, mcp_sheet.dart, home_page.dart, controller.dart
 assets/
   fonts/     Golos Text, JetBrains Mono (OFL), Literata (OFL, остаётся в проекте)
   seed/      проверенные тексты 20 песен

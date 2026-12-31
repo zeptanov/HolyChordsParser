@@ -8,10 +8,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/decoder.dart';
 import '../core/formatter.dart';
 import '../core/song.dart';
+import '../core/version.dart';
+import '../mcp/mcp_backend.dart';
+import '../mcp/mcp_server.dart';
 import '../services/history_store.dart';
 import '../services/holy_client.dart';
 import '../services/settings.dart';
 import '../services/song_cache.dart';
+import '../services/song_repository.dart';
 import '../services/updater.dart';
 import 'theme.dart';
 
@@ -24,15 +28,42 @@ class Toast {
 }
 
 class AppController extends ChangeNotifier {
-  AppController({required this.settings, HolyClient? client, SongCache? cache, UpdateService? updater})
-    : client = client ?? HolyClient(),
-      cache = cache ?? SongCache(),
-      updater = updater ?? UpdateService();
+  AppController({
+    required this.settings,
+    HolyClient? client,
+    SongCache? cache,
+    UpdateService? updater,
+  }) : client = client ?? HolyClient(),
+       cache = cache ?? SongCache(),
+       updater = updater ?? UpdateService() {
+    _repository = SongRepository(client: this.client, cache: this.cache);
+    mcp = McpServer(
+      backend: McpBackend(
+        settings: settings,
+        repository: _repository,
+        cache: this.cache,
+        historyStore: _historyStore,
+        currentSong: _currentSongSnapshot,
+      ),
+      version: kAppVersion,
+    );
+  }
 
   final AppSettings settings;
   final HolyClient client;
   final SongCache cache;
   final UpdateService updater;
+  late final SongRepository _repository;
+
+  /// Встроенный локальный MCP-сервер для ИИ-клиентов.
+  late final McpServer mcp;
+
+  CurrentSongSnapshot? _currentSongSnapshot() {
+    final s = song;
+    final r = result;
+    if (s == null || r == null) return null;
+    return CurrentSongSnapshot(song: s, result: r, fromCache: fromCache);
+  }
 
   final inputController = TextEditingController();
 
@@ -139,6 +170,9 @@ class AppController extends ChangeNotifier {
   Future<void> init() async {
     recent = await cache.recent();
     history = await _historyStore.load();
+    if (settings.mcpEnabled) {
+      await mcp.start(port: settings.mcpPort);
+    }
     notifyListeners();
   }
 
@@ -249,9 +283,9 @@ class AppController extends ChangeNotifier {
       // 1. Кэш
       if (settings.useCache) {
         final cached = await cache.read(ref.id);
-        if (cached != null && !_isStale(cached)) {
+        if (cached != null && !_repository.isStale(cached)) {
           if (seq != _requestSeq) return;
-          this.applySong(cached, fromCache: true);
+          applySong(cached, fromCache: true);
           loading = false;
           notifyListeners();
           await _remember(cached, keepOrder: _keepHistoryOrder);
@@ -264,7 +298,7 @@ class AppController extends ChangeNotifier {
       if (settings.useCache) {
         await cache.write(fresh);
       }
-      this.applySong(fresh, fromCache: false);
+      applySong(fresh, fromCache: false);
       recent = await cache.recent();
       loading = false;
       notifyListeners();
@@ -285,40 +319,6 @@ class AppController extends ChangeNotifier {
       await _rememberFailure(ref.id, e.toString(), keepOrder: _keepHistoryOrder);
     }
   }
-
-  bool _isStale(Song s) {
-    // Записи, сохранённые старым клиентом (до перехода на /p/{id}/data),
-    // могли содержать подменный текст — перезагружаем их с сайта.
-    if (s.cacheVersion < Song.currentCacheVersion) return true;
-    // Классические примеры из встроенного набора не устаревают: сайт
-    // защищается от копирования подменой текста, а эти версии проверены.
-    if (_bundledIds.contains(s.id)) return false;
-    // Остальной кэш живёт 14 дней: тексты песен меняются редко.
-    return DateTime.now().difference(s.fetchedAt).inDays > 14;
-  }
-
-  static const _bundledIds = <int>{
-    14660,
-    17087,
-    7666,
-    84027,
-    49917,
-    9151,
-    752,
-    12811,
-    37665,
-    68766,
-    4764,
-    33095,
-    104,
-    12412,
-    46976,
-    41145,
-    4745,
-    42844,
-    3852,
-    1962,
-  };
 
   void applySong(Song s, {required bool fromCache}) {
     settingsRevealed = true;
@@ -342,7 +342,7 @@ class AppController extends ChangeNotifier {
       final fresh = await client.fetch(ref);
       if (seq != _requestSeq) return;
       if (settings.useCache) await cache.write(fresh);
-      this.applySong(fresh, fromCache: false);
+      applySong(fresh, fromCache: false);
       recent = await cache.recent();
       loading = false;
       notifyListeners();
@@ -392,6 +392,36 @@ class AppController extends ChangeNotifier {
   void setUseCache(bool v) {
     settings.useCache = v;
     settings.save();
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------ MCP-сервер
+
+  /// Включает или выключает локальный MCP-сервер и запоминает выбор.
+  Future<void> setMcpEnabled(bool enabled) async {
+    if (settings.mcpEnabled != enabled) {
+      settings.mcpEnabled = enabled;
+      await settings.save();
+      notifyListeners();
+    }
+    if (enabled) {
+      if (!mcp.isRunning) {
+        await mcp.start(port: settings.mcpPort);
+      }
+    } else {
+      await mcp.stop();
+    }
+  }
+
+  /// Меняет порт MCP-сервера; если сервер включён — перезапускает его.
+  Future<void> setMcpPort(int port) async {
+    if (!AppSettings.isValidMcpPort(port)) return;
+    final changed = settings.mcpPort != port;
+    settings.mcpPort = port;
+    await settings.save();
+    if (settings.mcpEnabled && (changed || !mcp.isRunning)) {
+      await mcp.start(port: port);
+    }
     notifyListeners();
   }
 
@@ -514,6 +544,7 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     inputController.dispose();
+    mcp.dispose();
     client.close();
     updater.close();
     super.dispose();

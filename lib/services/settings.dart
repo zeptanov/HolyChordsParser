@@ -15,6 +15,8 @@ class AppSettings {
     this.saveDirPath = '',
     this.darkMode = false,
     this.useCache = true,
+    this.mcpEnabled = false,
+    this.mcpPort = defaultMcpPort,
   });
 
   bool stripChords;
@@ -25,6 +27,14 @@ class AppSettings {
   bool darkMode;
   bool useCache;
 
+  /// Локальный MCP-сервер для ИИ-клиентов: включён ли и на каком порту.
+  bool mcpEnabled;
+  int mcpPort;
+
+  static const int defaultMcpPort = 3846;
+
+  static bool isValidMcpPort(int port) => port >= 1024 && port <= 65535;
+
   static const _kStrip = 'strip_chords';
   static const _kDedup = 'remove_duplicates';
   static const _kSections = 'keep_sections';
@@ -32,9 +42,12 @@ class AppSettings {
   static const _kDir = 'save_dir';
   static const _kDark = 'dark_mode';
   static const _kCache = 'use_cache';
+  static const _kMcpEnabled = 'mcp_enabled';
+  static const _kMcpPort = 'mcp_port';
 
   static Future<AppSettings> load() async {
     final p = await SharedPreferences.getInstance();
+    final savedPort = p.getInt(_kMcpPort) ?? defaultMcpPort;
     return AppSettings(
       stripChords: p.getBool(_kStrip) ?? true,
       removeDuplicates: p.getBool(_kDedup) ?? true,
@@ -43,6 +56,8 @@ class AppSettings {
       saveDirPath: p.getString(_kDir) ?? '',
       darkMode: p.getBool(_kDark) ?? false,
       useCache: p.getBool(_kCache) ?? true,
+      mcpEnabled: p.getBool(_kMcpEnabled) ?? false,
+      mcpPort: isValidMcpPort(savedPort) ? savedPort : defaultMcpPort,
     );
   }
 
@@ -55,6 +70,8 @@ class AppSettings {
     await p.setString(_kDir, saveDirPath);
     await p.setBool(_kDark, darkMode);
     await p.setBool(_kCache, useCache);
+    await p.setBool(_kMcpEnabled, mcpEnabled);
+    await p.setInt(_kMcpPort, mcpPort);
   }
 
   /// Папка по умолчанию — рабочий стол (или Documents, если его нет).

@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../mcp/mcp_server.dart';
 import '../services/history_store.dart';
 import 'controller.dart';
+import 'mcp_sheet.dart';
 import 'preview_sheet.dart';
 import 'save_dialog.dart';
 import 'theme.dart';
@@ -124,6 +126,8 @@ class _HomePageState extends State<HomePage> {
                     ),
                     const SizedBox(width: 8),
                   ],
+                  _McpButton(c: c, onPressed: () => showMcpSheet(context, c)),
+                  const SizedBox(width: 2),
                   _ThemeSwitch(c: c),
                   const SizedBox(width: 2),
                 ],
@@ -184,6 +188,84 @@ class _UpdateButton extends StatelessWidget {
         colors: colors,
         onPressed: downloading ? null : c.installUpdate,
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Кнопка MCP-сервера в панели окна: точка показывает, запущен ли сервер.
+// ---------------------------------------------------------------------------
+
+class _McpButton extends StatelessWidget {
+  const _McpButton({required this.c, required this.onPressed});
+
+  final AppController c;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: c.mcp,
+      builder: (context, _) {
+        final colors = c.colors;
+        final running = c.mcp.isRunning;
+        final failed = c.mcp.state == McpServerState.error;
+        final tip = running
+            ? 'MCP-сервер работает: http://127.0.0.1:${c.mcp.activePort}/mcp'
+            : failed
+            ? 'MCP-сервер: ошибка запуска — открыть настройки'
+            : 'MCP-сервер для ИИ-клиентов';
+        return Tooltip(
+          message: tip,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(5),
+            hoverColor: colors.hover,
+            splashColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.hub_outlined, size: 14, color: colors.inkSoft),
+                  const SizedBox(width: 5),
+                  Text(
+                    'MCP',
+                    strutStyle: const StrutStyle(fontSize: 12.5, height: 1.0),
+                    style: StrofyType.sans(
+                      size: 12.5,
+                      weight: 500,
+                      color: colors.inkSoft,
+                      height: 1.0,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: running
+                          ? colors.ink
+                          : failed
+                          ? colors.inkSoft
+                          : Colors.transparent,
+                      border: running
+                          ? null
+                          : Border.all(
+                              color: failed ? colors.inkSoft : colors.inkFaint,
+                              width: 1,
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
